@@ -63,7 +63,7 @@ jobs:
           role-session-name: GitHubTerraform-${{ github.run_id }}
 
       - name: Terraform Init
-        run: terraform init -input=false
+        run: terraform init
 
       - name: Terraform Validate
         run: terraform validate
