@@ -5,9 +5,8 @@ provider "aws" {
 resource "aws_instance" "one" {
   ami                    = "ami-0960c2f9139091f16"
   instance_type          = "t3.micro"
-  key_name               = "amq"
   vpc_security_group_ids = ["sg-01b2f813db68cb402"]
-  user_data              = file("apache.sh")
+  user_data              = file("apache2.sh")
   tags = {
     Name = " rahaminstance"
   }
