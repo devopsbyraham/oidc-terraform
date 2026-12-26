@@ -1,0 +1,81 @@
+name: Terraform Production
+
+on:
+  pull_request:
+    branches: [main]
+
+  workflow_dispatch:
+    inputs:
+      aws_region:
+        description: "Select AWS Region"
+        required: true
+        default: ap-south-1
+        type: choice
+        options:
+          - us-east-1
+          - us-east-2
+          - ap-south-1
+
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: terraform-production
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Terraform
+    runs-on: ubuntu-latest
+    environment: production
+
+    env:
+      AWS_REGION: ${{ inputs.aws_region || vars.AWS_REGION }}
+      AWS_DEFAULT_REGION: ${{ inputs.aws_region || vars.AWS_REGION }}
+      TF_VAR_aws_region: ${{ inputs.aws_region || vars.AWS_REGION }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.10.5
+
+      - name: Terraform Format
+        run: terraform fmt 
+
+      - name: Validate AWS Region
+        run: |
+          if [[ "$AWS_REGION" != "us-east-1" && "$AWS_REGION" != "us-east-2" && "$AWS_REGION" != "ap-south-1" ]]; then
+            echo "::error::Invalid AWS region: $AWS_REGION"
+            exit 1
+          fi
+
+          echo "Deploying infrastructure to: $AWS_REGION"
+
+      - name: Configure AWS Credentials with OIDC
+        uses: aws-actions/configure-aws-credentials@v6.3.3
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ inputs.aws_region || vars.AWS_REGION }}
+          role-session-name: GitHubTerraform-${{ github.run_id }}
+
+      - name: Terraform Init
+        run: terraform init -input=false
+
+      - name: Terraform Validate
+        run: terraform validate
+
+      - name: Verify AWS Identity
+        run: aws sts get-caller-identity
+
+      - name: Terraform Plan
+        run: terraform plan -input=false
+
+      - name: Terraform Apply
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        run: terraform apply -auto-approve -input=false
+
+
